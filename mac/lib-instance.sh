@@ -155,19 +155,30 @@ new_instance() {
 
   echo
   echo "  已创建实例 ${name}：端口 ${port}，主机名 $(get_env BOX_HOSTNAME)，数据卷 $(get_env DATA_VOLUME)"
-  echo "  提示：每多开一套，建议在 Docker Desktop 里多分配 4–6 GB 内存，并按需调低 $dir/.env 里的 MEM_LIMIT。"
+  echo "  提示：每多开一套，建议在 Docker Desktop / OrbStack 里多分配 4–6 GB 内存，并按需调低 $dir/.env 里的 MEM_LIMIT。"
 }
 
 # ---------- 启动 ----------
 
 ensure_docker() {
   if ! docker info >/dev/null 2>&1; then
-    echo "正在启动 Docker Desktop..."
-    open -a Docker
-    local _
-    for _ in $(seq 1 60); do docker info >/dev/null 2>&1 && break; sleep 2; done
+    local ctx app=""
+    ctx="$(docker context show 2>/dev/null || true)"
+    if [ "$ctx" = "orbstack" ] && [ -d "/Applications/OrbStack.app" ]; then
+      app="OrbStack"
+    elif [ -d "/Applications/Docker.app" ]; then
+      app="Docker"
+    elif [ -d "/Applications/OrbStack.app" ]; then
+      app="OrbStack"
+    fi
+    if [ -n "$app" ]; then
+      echo "正在启动 ${app}..."
+      open -a "$app"
+      local _
+      for _ in $(seq 1 60); do docker info >/dev/null 2>&1 && break; sleep 2; done
+    fi
   fi
-  docker info >/dev/null 2>&1 || fail "Docker 没有启动成功，请手动打开 Docker Desktop 后重试"
+  docker info >/dev/null 2>&1 || fail "Docker 没有启动成功，请手动打开 Docker Desktop 或 OrbStack 后重试"
 }
 
 # 询问上游代理，写进 <sing-box.json> 的出站和当前 $ENV_FILE 的 PROXY_URL（构建镜像时用）。
