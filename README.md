@@ -94,6 +94,7 @@ goldcage/
 │  ├─ index.html                项目主页（可用 GitHub Pages 发布：Settings → Pages → main 分支的 /docs）
 │  ├─ assets/                   主页和 README 用的形象图（AI 生成，见下文）
 │  ├─ architecture.md           技术架构、隔离做法与已知限制
+│  ├─ orbstack-and-clash-verge.md  OrbStack 适配与 Clash Verge / Mihomo 独立出口方案
 │  └─ input-drop.md             中文输入丢字的原因、证据与修复
 ├─ tools/
 │  └─ input-repro/              丢字复现与回归测试工具（在桌面容器里运行）
