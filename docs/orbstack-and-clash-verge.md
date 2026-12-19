@@ -87,7 +87,7 @@ listeners:
 
 - `GoldCage 专用` 必须保持 `type: select` 并固定在单一稳定出口节点；优先选择**美国西海岸节点**，与容器内固定的 `TZ=America/Los_Angeles` 保持一致。
 - **严禁向 `GoldCage 专用` 加入 `DIRECT`（或 `REJECT`）**，也不要将其设为或引用会在会话中途切换不同出口 IP 的 `url-test` / `load-balance` 组，以免触发风控。若某 `fallback` 组的全部候选线路最终均落在**同一个出口 IP**（仅切换前置跳板），则可安全放入。
-- 保持 `listeners` 中的端口（例如 `7898`）与 `proxy:` 策略组名不变；仅增删该组内的候选节点时，无需重启 Docker 容器。
+- **专属全局、严禁退回 `rules:` 分流**：`listeners` 中的端口（例如 `7898`）**必须保留 `proxy: GoldCage 专用`**（且与策略组名严格一致）以完整跳过全局 `rules:` 分流表，严禁删掉 `proxy:` 或改走规则分流——否则国内域名 / `GEOIP,CN,DIRECT` 会回退直连泄露真实 IP，或被拆到其他策略组造成出口 IP 漂移。容器 DNS 由 `sing-box` 劫持走 DoH 经该端口发出，也不会触发宿主机 Clash 的国内 DNS 策略。仅增删策略组内的候选节点时，无需重启 Docker 容器。
 
 ### GoldCage 侧配置
 
