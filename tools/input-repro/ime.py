@@ -1,3 +1,4 @@
+# GoldCage 金丝笼 · 作者 jidouqie（全网同名「吉豆茄」）· github.com/jidouqie/goldcage · 禁止去除署名，见 LICENSE-KEEP-ATTRIBUTION
 """Replay a macOS-Pinyin composition stream through Selkies exactly as selkies-core.js does it
 (_compositionUpdate -> _streamTextDiff -> BackSpace + kd/ku or co,end), then read what Chrome got.
 

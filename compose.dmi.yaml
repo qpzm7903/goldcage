@@ -1,3 +1,4 @@
+# GoldCage 金丝笼 · 作者 jidouqie（全网同名「吉豆茄」）· github.com/jidouqie/goldcage · 禁止去除署名，见 LICENSE-KEEP-ATTRIBUTION
 # 由启动脚本按需启用（复制为 compose.override.yaml），不要手动删改。
 # 作用：用内存盘盖住 DMI 硬件信息目录，启动时写入 .env 里的伪造机器信息。
 services:

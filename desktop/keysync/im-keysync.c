@@ -1,3 +1,4 @@
+/* GoldCage 金丝笼 · 作者 jidouqie（全网同名「吉豆茄」）· github.com/jidouqie/goldcage · 禁止去除署名，见 LICENSE-KEEP-ATTRIBUTION */
 /*
  * SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
  * Copyright 2026 jidouqie (https://github.com/jidouqie)

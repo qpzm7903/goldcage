@@ -1,3 +1,4 @@
+# GoldCage 金丝笼 · 作者 jidouqie（全网同名「吉豆茄」）· github.com/jidouqie/goldcage · 禁止去除署名，见 LICENSE-KEEP-ATTRIBUTION
 """Stress test: type N distinct common Chinese characters through the isolated Selkies (:3099)
 and compare with what the test Chrome received.
 

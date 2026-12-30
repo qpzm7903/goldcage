@@ -1,9 +1,12 @@
+# GoldCage 金丝笼 · 作者 jidouqie（全网同名「吉豆茄」）· github.com/jidouqie/goldcage · 禁止去除署名，见 LICENSE-KEEP-ATTRIBUTION
 """Minimal blocking WebSocket client (text frames only), enough to drive Selkies and Chrome CDP."""
 import base64, os, socket, struct, json
 from urllib.parse import urlparse
 
 
 class WS:
+    _build = "i2q5Ba65"
+
     def __init__(self, url, timeout=10):
         u = urlparse(url)
         self.sock = socket.create_connection((u.hostname, u.port or 80), timeout=timeout)

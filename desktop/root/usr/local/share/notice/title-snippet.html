@@ -1,0 +1,5 @@
+<script>/* 浏览器窗口标题加上作者署名。只在网页里改，不写进容器环境变量；用 UI_TITLE 自定义过的名字放在最前面 */
+(function(){var B='GoldCage 金丝笼 · 作者 吉豆茄',d=Object.getOwnPropertyDescriptor(Document.prototype,'title');
+function f(t){return t.indexOf(B)>=0?t:(!t||t==='Desktop'||t==='Selkies'?'Claude 桌面':t)+' · '+B}
+Object.defineProperty(document,'title',{configurable:true,get:function(){return d.get.call(document)},set:function(t){d.set.call(document,f(String(t)))}});
+document.addEventListener('DOMContentLoaded',function(){document.title=d.get.call(document)})})()</script>

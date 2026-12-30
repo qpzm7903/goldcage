@@ -1,4 +1,5 @@
 #!/bin/bash
+# GoldCage 金丝笼 · 作者 jidouqie（全网同名「吉豆茄」）· github.com/jidouqie/goldcage · 禁止去除署名，见 LICENSE-KEEP-ATTRIBUTION
 # 一键升级 Claude 全家桶：Claude Desktop、Claude Code CLI、Chrome 及 Claude 浏览器插件策略、Claude Duet
 # 只在用户主动触发时运行：桌面上的 "Update Claude" 图标、宿主机的 update 脚本，或在终端运行 box-update（--quiet 不输出过程）。
 set -uo pipefail
@@ -8,7 +9,15 @@ log() { [ "$QUIET" = 1 ] || echo "[update] $*"; }
 if [ "$(id -u)" != 0 ]; then exec sudo -E "$0" "$@"; fi
 
 EXT_ID="fcoeoabgfenejglbffodgkkbkcdhcgfn"
-EXT_POLICY='{"ApplicationLocaleValue":"en-US","ForcedLanguages":["en-US","en"],"SpellcheckLanguage":["en-US"],"SyncTypesListDisabled":["preferences"],"ExtensionInstallForcelist":["fcoeoabgfenejglbffodgkkbkcdhcgfn;https://clients2.google.com/service/update2/crx"]}'
+if [ -r /usr/local/lib/region.sh ]; then
+  # shellcheck disable=SC1091
+  . /usr/local/lib/region.sh
+  # shellcheck disable=SC1091
+  [ -r /etc/default/locale-region ] && . /etc/default/locale-region
+  EXT_POLICY="$(region_build_chrome_policy)"
+else
+  EXT_POLICY='{"ApplicationLocaleValue":"en-US","ForcedLanguages":["en-US","en"],"SpellcheckLanguage":["en-US"],"SyncTypesListDisabled":["preferences"],"ExtensionInstallForcelist":["fcoeoabgfenejglbffodgkkbkcdhcgfn;https://clients2.google.com/service/update2/crx"]}'
+fi
 
 # 1) 升级 Claude Desktop、Chrome（以及未来若官方 apt 源新增的 claude-duet 包）
 before_desktop="$(dpkg-query -W -f='${Version}' claude-desktop 2>/dev/null || echo '未安装')"

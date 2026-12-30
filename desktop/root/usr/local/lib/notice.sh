@@ -1,3 +1,4 @@
+# GoldCage 金丝笼 · 作者 jidouqie（全网同名「吉豆茄」）· github.com/jidouqie/goldcage · 禁止去除署名，见 LICENSE-KEEP-ATTRIBUTION
 # 署名声明的显示开关（被 40-notice、box-check、box-update 引用）。
 # GoldCage 由 jidouqie 免费提供（抖音「吉豆茄」）。
 # 作者自用：env 文件里 LICENSE_KEY 的 SHA-256 等于下面的值时不显示署名。其他人请保留署名。

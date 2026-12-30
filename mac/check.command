@@ -1,4 +1,5 @@
 #!/bin/bash
+# GoldCage 金丝笼 · 作者 jidouqie（全网同名「吉豆茄」）· github.com/jidouqie/goldcage · 禁止去除署名，见 LICENSE-KEEP-ATTRIBUTION
 # 双击运行隐私自检，并显示真机信息方便对比
 cd "$(dirname "$0")/.." || exit 1
 # shellcheck source=lib-instance.sh

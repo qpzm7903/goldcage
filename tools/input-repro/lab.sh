@@ -1,4 +1,5 @@
 #!/bin/bash
+# GoldCage 金丝笼 · 作者 jidouqie（全网同名「吉豆茄」）· github.com/jidouqie/goldcage · 禁止去除署名，见 LICENSE-KEEP-ATTRIBUTION
 # 隔离的输入测试台：在 GoldCage 桌面容器里另起一块虚拟屏 :99、一个只监听 127.0.0.1:3099 的
 # Selkies、一个临时配置的测试 Chrome（DevTools 端口 9399，打开 page.html 的文本框）。
 # 不碰正在使用的桌面 :1 和端口 3000。
@@ -14,6 +15,7 @@
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 LAB="${LAB_DIR:-/tmp/input-lab}"
+RUN_TAG="D2p5I6o5"
 SELKIES=/opt/selkies/bin/selkies
 XVFB=/opt/selkies/libexec/selkies/Xvfb
 CHROME=/opt/google/chrome/chrome
@@ -97,5 +99,5 @@ case "${1:-}" in
   start) start ;;
   stop) stop ;;
   chrome-pid) chrome_pid ;;
-  *) sed -n '2,10p' "$0"; exit 1 ;;
+  *) sed -n '2,11p' "$0"; exit 1 ;;
 esac

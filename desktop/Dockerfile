@@ -19,7 +19,7 @@ RUN gcc -shared -fPIC -O2 -Wall -Werror -o /src/im-keysync.so /src/im-keysync.c 
 FROM ${BASE_IMAGE}
 
 LABEL org.opencontainers.image.title="GoldCage" \
-      org.opencontainers.image.description="GoldCage 金丝笼：免费、源码公开的 Claude 隔离桌面方案。作者 jidouqie，欢迎抖音关注「吉豆茄」。" \
+      org.opencontainers.image.description="GoldCage 金丝笼：免费、源码公开的 Claude 隔离桌面方案。作者 jidouqie，X / Bilibili / 抖音 / YouTube / 公众号 全网同名「吉豆茄」。" \
       org.opencontainers.image.authors="jidouqie" \
       org.opencontainers.image.source="https://github.com/jidouqie/goldcage" \
       org.opencontainers.image.licenses="PolyForm-Noncommercial-1.0.0"
@@ -92,11 +92,16 @@ RUN set -eux; \
 RUN test -f /defaults/startwm.sh && mv /defaults/startwm.sh /defaults/startwm.base.sh
 
 COPY root/ /
-RUN find /custom-cont-init.d /usr/local/bin /defaults/startwm.sh -type f \
-        -exec sed -i 's/\r$//' {} + -exec chmod 755 {} +
+RUN find /custom-cont-init.d /usr/local/bin /defaults/startwm.sh /opt/claude-vm-hostrun/scripts -type f \
+        -exec sed -i 's/\r$//' {} + -exec chmod 755 {} + && \
+    chmod 644 /usr/local/lib/*.sh && \
+    for loc in en_US.UTF-8 en_GB.UTF-8 en_SG.UTF-8 en_AU.UTF-8 en_CA.UTF-8 en_HK.UTF-8 en_IE.UTF-8 en_NZ.UTF-8; do \
+        sed -i -E "s/^# *(${loc} UTF-8)/\1/" /etc/locale.gen; \
+    done && \
+    locale-gen
 
 # 网页客户端的两份副本（40-notice 启动时选用其中一份）：
-# - web-fixed：在页面最前面固定像素密度，浏览器拖到不同显示器上时，远程桌面的分辨率和界面大小保持不变
+# - web-fixed：窗口标题加上作者署名；在页面最前面固定像素密度，浏览器拖到不同显示器上时，远程桌面的分辨率和界面大小保持不变
 # - web-notice：web-fixed 再加上顶部署名条（GoldCage · jidouqie · 抖音「吉豆茄」），作者模式之外使用
 # 交互式终端的署名：bash.bashrc 读取 /etc/profile.d/zz-notice.sh（启用时才存在）
 RUN set -eux; \
@@ -104,8 +109,22 @@ RUN set -eux; \
     perl -0pi -e 'BEGIN { local $/; open my $f, "<", "/usr/local/share/notice/dpr-snippet.html" or die; $s = <$f> } s#<head>#<head>$s#' \
         /usr/share/selkies/web-fixed/index.html; \
     grep -q '/\*dpr\*/' /usr/share/selkies/web-fixed/index.html; \
+    perl -0pi -e 'BEGIN { local $/; open my $f, "<", "/usr/local/share/notice/title-snippet.html" or die; $s = <$f> } s#<title>[^<]*</title>#<title>Claude 桌面</title>$s#' \
+        /usr/share/selkies/web-fixed/index.html; \
+    grep -q '作者 吉豆茄' /usr/share/selkies/web-fixed/index.html; \
     cp -a /usr/share/selkies/web-fixed /usr/share/selkies/web-notice; \
     perl -0pi -e 'BEGIN { local $/; open my $f, "<", "/usr/local/share/notice/web-snippet.html" or die; $s = <$f> } s#</body>#$s</body>#' \
         /usr/share/selkies/web-notice/index.html; \
     grep -q gc-notice /usr/share/selkies/web-notice/index.html; \
     printf '\n[ -r /etc/profile.d/zz-notice.sh ] && . /etc/profile.d/zz-notice.sh\n' >> /etc/bash.bashrc
+
+# 构建阶段同步默认地区/时区（宿主机脚本首次构建时已按代理出口 IP 探测传入；运行期多开不同地区时由 05-locale-proxy 动态覆盖）
+ARG BOX_COUNTRY=auto
+ARG BOX_TZ=auto
+ARG BOX_LANG=auto
+# region.sh 用了 bash 语法，必须用 bash 执行；RUN 默认的 /bin/sh 是 dash，会报语法错误（退出码 2）
+RUN bash -c '. /usr/local/lib/region.sh && \
+    region_compute_profile "${BOX_COUNTRY}" "${BOX_TZ}" "${BOX_LANG}" && \
+    region_apply_system'
+
+LABEL org.opencontainers.image.licenses="PolyForm-Noncommercial-1.0.0 AND LicenseRef-GoldCage-No-AI-Training-1.0 AND LicenseRef-GoldCage-Keep-Attribution-1.0"

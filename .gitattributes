@@ -1,0 +1,7 @@
+# 挂进 Linux 容器的文件，在 Windows 上克隆也必须保持 LF
+proxy/resolv.conf text eol=lf
+proxy/*.sh text eol=lf
+
+# Windows 脚本保留 CRLF 行尾
+*.bat whitespace=cr-at-eol
+*.ps1 whitespace=cr-at-eol

@@ -1,4 +1,5 @@
 #!/bin/bash
+# GoldCage 金丝笼 · 作者 jidouqie（全网同名「吉豆茄」）· github.com/jidouqie/goldcage · 禁止去除署名，见 LICENSE-KEEP-ATTRIBUTION
 # 双击：先备份数据，再用最新的 Dockerfile 重建桌面容器（改过 desktop/ 下的文件后用）。
 # 登录状态、Chrome 资料、Claude Code 都在数据卷里，重建不会丢；为保险起见，重建前先把数据卷打包备份到
 # ~/goldcage-backups/。新容器起不来时自动换回重建前的镜像。
@@ -21,7 +22,13 @@ docker info >/dev/null 2>&1 || fail "Docker 没有运行"
 instance_pick "${NAME}"
 instance_use "${PICKED}" || fail "没有这个实例：${PICKED}"
 log "实例：${INSTANCE}（compose 项目 ${PROJECT}）"
+sync_outlet_from_env
 ensure_identity
+if [ "${CHECK}" = 1 ]; then
+  check_and_lock_region_ip --check-only
+else
+  check_and_lock_region_ip
+fi
 BAK_DIR="${HOME}/goldcage-backups"
 VOL="$(get_env DATA_VOLUME)"; VOL="${VOL:-claudebox-home}"
 IMG="$(get_env DESKTOP_IMAGE)"; IMG="${IMG:-goldcage-desktop:latest}"
@@ -52,7 +59,7 @@ elif [ -n "${OLD_ID}" ]; then
 fi
 
 log "1/6 构建镜像（只用缓存里的层时几秒钟就好）"
-dc build -q desktop || fail "镜像构建失败，容器没有动"
+dc_build_with_outlet -q desktop || fail "镜像构建失败，容器没有动"
 
 NEW_ID="$(docker image inspect -f '{{.Id}}' "${IMG}")"
 log "当前容器镜像：${OLD_ID:-（没有运行中的桌面容器）}"
