@@ -1,6 +1,7 @@
 # 本机个人配置与代理端口（开源时请勿提交，使用 .example 模板）
 .env
 .env.local
+.env.rebuild.*
 .settings-pending
 .settings-old
 compose.ports.yaml

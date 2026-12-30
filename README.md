@@ -228,7 +228,7 @@
 | 刷新宿主机 SSH 互通、环境变量与 Skill 同步 | `mac/hostrun.command` | `windows\hostrun.bat` |
 | 一键升级 Claude 全家桶 | `mac/update.command` | `windows\update.bat` |
 | 隐私与网络出口防漏自检 | `mac/check.command` | `windows\check.bat` |
-| 拉取最新底座重建镜像（Mac 自动备份数据卷到 `~/goldcage-backups/`） | `mac/rebuild.command` | `windows\rebuild.bat` |
+| 重建镜像（[Mac 升级、预检和回滚](docs/rebuild.md)） | `mac/rebuild.command` | `windows\rebuild.bat` |
 
 *（Mac 脚本可带实例名运行，如 `mac/start.command work`；手动运行 `docker compose` 操作多开实例时加上 `-p goldcage-work --env-file instances/work/.env`。）*
 
