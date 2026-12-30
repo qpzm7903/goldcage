@@ -53,7 +53,10 @@ user_files() {
 }
 busy=""
 if [ -n "$desktop" ]; then
-  busy="$(active_tasks)" || fail "无法检查桌面任务"
+  if ! busy="$(active_tasks)"; then
+    [ "$mode" = rollback ] || fail "无法检查桌面任务"
+    busy="当前桌面无法应答，无法确定是否存在活跃任务"
+  fi
 fi
 echo "实例 ${INSTANCE}，项目 ${PROJECT}，端口 $port"
 [ -z "$busy" ] || printf '发现可能在用的进程：\n%s\n' "$busy"
@@ -68,12 +71,13 @@ if [ "$mode" != rollback ]; then
     exit 0
   fi
 fi
-if [ -n "$busy" ] && [ "$saved" = 0 ]; then
+confirm_stop() {
+  [ "$saved" = 0 ] && [ -n "$1" ] || return 0
   [ -t 0 ] || fail "可能有未保存任务，保存后才能传 --saved"
-  read -r -p "将关闭本实例所有窗口，已保存请输入 saved：" answer || exit 1
-  [ "${answer:-}" = saved ] || exit 1
-  saved=1
-fi
+  read -r -p "即将关闭本实例所有窗口，已保存请输入 saved：" answer || exit 1
+  [ "$answer" = saved ] || exit 1
+}
+if [ "$mode" = rollback ] || [ ! -t 0 ]; then confirm_stop "$busy"; fi
 mkdir -p "$root" && mkdir "$root/.lock" || fail "无法独占备份目录，请检查是否已有升级任务"
 phase=idle
 trap 'exit 130' INT TERM HUP
@@ -104,7 +108,8 @@ restore() {
   echo "恢复点 $id 已启动，旧卷和镜像已核对。请核验业务后再使用。"
 }
 finish() {
-  trap - EXIT INT TERM HUP
+  trap - EXIT
+  trap '' INT TERM HUP
   case "$phase" in
     stopped) docker start "$desktop" >/dev/null || echo "原桌面启动失败，请人工检查" >&2 ;;
     switching) restore || echo "自动恢复未通过，请保留 $dir 并执行 --rollback $id" >&2 ;;
@@ -120,7 +125,7 @@ ready() {
   [ "$(docker inspect -f '{{.HostConfig.NetworkMode}}' "$d")" = "container:$n" ] || return 1
   for ((i=0;i<90;i++)); do
     if curl -fsS --max-time 2 -o /dev/null "http://127.0.0.1:$port" 2>/dev/null &&
-       docker exec "$d" sh -ec 'test "$GTK_IM_MODULE" = keysync && test -d /config/.config' &&
+       docker exec "$d" test -d /config/.config &&
        docker exec "$n" ip link show tun0 >/dev/null; then return 0; fi
     sleep 2
   done
@@ -139,10 +144,11 @@ next="desktop-${INSTANCE}-home-$id"
 if [ "$mode" = rollback ]; then
   [ -f "$dir/prepared" ] || fail "恢复点尚未就绪"
   if [ -f "$dir/complete" ]; then
-    [ "$vol" = "$next" ] && cmp -s "$ENV_FILE" "$dir/next.env" || fail "升级后配置已变化，请先核实"
+    [ "$vol" = "$next" ] && cmp -s "$ENV_FILE" "$dir/next.env" || fail "升级后配置或卷已变化，请先比对 $dir/next.env 与当前配置并备份差异"
   elif [ "$vol" != "$next" ] && [ "$vol" != "$(cat "$dir/old.volume")" ]; then
     fail "恢复点与当前卷不匹配"
   fi
+  trap '' INT TERM HUP
   restore || fail "回滚未通过，请检查 $dir"
   exit 0
 fi
@@ -170,7 +176,7 @@ docker diff "$desktop" > "$dir/files.before" || exit 1
 [ "$(dc ps -q desktop)" = "$desktop" ] && [ "$(dc ps -q net)" = "$net" ] && cmp -s "$ENV_FILE" "$dir/before.env" || fail "实例或配置已变化"
 # 在副本上运行原有地区检查，阻断时不操作正在使用的实例。
 cp "$ENV_FILE" "$dir/next.env" || exit 1
-( ENV_FILE="$dir/next.env"; block_and_stop_if_running() { fail "$1"; }; check_and_lock_region_ip; printf '%s\n' "$PROBED_IP" > "$dir/exit" ) || fail "出口检查未通过"
+( ENV_FILE="$dir/next.env"; block_and_stop_if_running() { fail "$1"; }; check_and_lock_region_ip || exit 1; printf '%s\n' "$PROBED_IP" > "$dir/exit" ) || fail "出口检查未通过"
 [ -s "$dir/exit" ] && grep -q . "$dir/exit" || fail "未确认出口"
 new_d="$PROJECT-desktop:$id"; new_n="$PROJECT-gateway:$id"
 docker tag "$candidate" "$new_d" && docker tag "$target_net" "$new_n" || exit 1
@@ -183,8 +189,9 @@ base="$(docker inspect -f '{{index .Config.Labels "goldcage.original-image"}}' "
 [ -n "$base" ] || base="$(container_image "$desktop")" || exit 1
 user_files "$desktop" > "$dir/user.before" || exit 1
 [ "$(dc ps -q desktop)" = "$desktop" ] && [ "$(dc ps -q net)" = "$net" ] || fail "实例已经变化"
+echo "非软件包管理器安装的系统文件不会自动迁移，请核对 $dir/files.before"
 now="$(active_tasks)" || exit 1
-[ "$saved" = 1 ] || [ -z "$now" ] || fail "发现新任务，请保存后重试"
+confirm_stop "$busy$now"
 phase=stopped
 docker stop "$desktop" >/dev/null || exit 1
 old_d="$(docker commit --change "LABEL goldcage.original-image=$base" "$desktop" "$snapshot")" || fail "容器快照失败"
@@ -198,6 +205,7 @@ phase=switching
 install_env "$dir/next.env" || exit 1
 dc up -d --no-build --pull never --force-recreate net desktop || exit 1
 ready "$candidate" "$target_net" "$next" || fail "新桌面未通过检查"
+[ "$(dc exec -T desktop printenv GTK_IM_MODULE)" = keysync ] || fail "新桌面输入法未生效"
 dc exec -T net nft list table inet goldcage_killswitch >/dev/null || fail "网关规则未加载"
 probe_proxy_geoip && [ "$PROBED_IP" = "$(cat "$dir/exit")" ] || fail "出口变化"
 package_list > "$dir/packages.after" &&
