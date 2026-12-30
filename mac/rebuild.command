@@ -1,127 +1,211 @@
 #!/bin/bash
 # GoldCage 金丝笼 · 作者 jidouqie（全网同名「吉豆茄」）· github.com/jidouqie/goldcage · 禁止去除署名，见 LICENSE-KEEP-ATTRIBUTION
-# 双击：先备份数据，再用最新的 Dockerfile 重建桌面容器（改过 desktop/ 下的文件后用）。
-# 登录状态、Chrome 资料、Claude Code 都在数据卷里，重建不会丢；为保险起见，重建前先把数据卷打包备份到
-# ~/goldcage-backups/。新容器起不来时自动换回重建前的镜像。
-#
-#   rebuild.command                正式执行（桌面会重启，所有窗口关闭）；有多套实例时会让你选
-#   rebuild.command --check        只检查，不停容器、不重建
-#   rebuild.command [--check] work 指定实例
-#   脚本修订：fyusQGFwOLTSnqdsA3wnGHzJ
+# 用法见 docs/rebuild.md。只处理已运行、使用外部 /config 卷的实例。
 cd "$(dirname "$0")/.." || exit 1
-# shellcheck source=lib-instance.sh
 . mac/lib-instance.sh
+. mac/rebuild-packages.sh
 set -uo pipefail
-CHECK=0; NAME=""
-for a in "$@"; do case "$a" in --check) CHECK=1 ;; *) NAME="$a" ;; esac; done
-log() { echo "[$(date '+%H:%M:%S')] $*"; }
-pause() { [ -t 0 ] && { echo "按回车关闭"; read -r; }; }
-fail() { log "失败：$*"; pause; exit 1; }
-
-docker info >/dev/null 2>&1 || fail "Docker 没有运行"
-instance_pick "${NAME}"
-instance_use "${PICKED}" || fail "没有这个实例：${PICKED}"
-log "实例：${INSTANCE}（compose 项目 ${PROJECT}）"
-sync_outlet_from_env
-ensure_identity
-if [ "${CHECK}" = 1 ]; then
-  check_and_lock_region_ip --check-only
-else
-  check_and_lock_region_ip
+fail() { echo "✗ $*" >&2; exit 1; }
+umask 077
+mode=build; name=""; saved=0; release=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --saved) saved=1 ;;
+    --check|--use|--rollback)
+      [ "$mode" = build ] || fail "只能选一个操作"
+      mode="${1#--}"
+      if [ "$mode" != check ]; then shift; release="${1:-}"; [ -n "$release" ] || fail "缺少版本参数"; fi ;;
+    -*) fail "未知参数 $1" ;;
+    *) [ -z "$name" ] || fail "只能指定一套实例"; name="$1" ;;
+  esac
+  shift
+done
+instance_pick "$name"
+[[ "$PICKED" =~ ^[a-z0-9][a-z0-9_-]*$ ]] || fail "实例名无效"
+instance_use "$PICKED" || exit 1
+docker_ready || fail "Docker 未就绪"
+dc config --quiet || fail "Compose 配置无效"
+root="$HOME/goldcage-backups/$PROJECT"
+port="$(get_env DESKTOP_PORT)"; port="${port:-3000}"
+vol="$(get_env DATA_VOLUME)"; vol="${vol:-claudebox-home}"
+sb="$(instance_singbox_path)"
+image_id() { docker image inspect --format '{{.Id}}' "$1"; }
+container_image() { docker inspect --format '{{.Image}}' "$1"; }
+desktop="$(dc ps -q desktop)" || exit 1
+net="$(dc ps -q net)" || exit 1
+for key in DESKTOP_IMAGE NET_IMAGE DATA_VOLUME DATA_DIR SINGBOX_CONFIG; do
+  [ -z "${!key+x}" ] || fail "请先取消终端中的 $key 覆盖"
+done
+package_list() {
+  dc exec -T desktop dpkg-query -W '-f=${db:Status-Status}\t${binary:Package}\t${Version}\n' |
+  awk '$1=="installed" {print $2 "\t" $3}' | LC_ALL=C sort
+}
+active_tasks() {
+  docker exec "$desktop" ps -eo comm |
+    awk '/^(chrome|chromium|claude.*|orca.*|ssh|.*terminal.*|node|codex|vim|nvim|emacs)$/ {print}' | sort | uniq -c
+}
+user_files() {
+  docker exec -u abc "$1" sh -ec '
+    for f in /config/.local/bin/* /config/.config/autostart/*.desktop; do
+      [ -e "$f" ] || continue
+      if [ -x "$f" ]; then echo "x $f"; else echo "f $f"; fi
+    done'
+}
+busy=""
+if [ -n "$desktop" ]; then
+  busy="$(active_tasks)" || fail "无法检查桌面任务"
 fi
-BAK_DIR="${HOME}/goldcage-backups"
-VOL="$(get_env DATA_VOLUME)"; VOL="${VOL:-claudebox-home}"
-IMG="$(get_env DESKTOP_IMAGE)"; IMG="${IMG:-goldcage-desktop:latest}"
-PREV="${IMG%%:*}:previous"
-PORT="$(get_env DESKTOP_PORT)"; PORT="${PORT:-3000}"
-DATA_DIR="$(get_env DATA_DIR)"
-
-# 改名前（ClaudeBox）的默认实例属于 compose 项目 claudebox：把它当作"当前这套"来停止、备份，重建前再移除。
-LEGACY=0; legacy_running && LEGACY=1
-cur() { if [ "${LEGACY}" = 1 ]; then docker compose -p claudebox --env-file "${ENV_FILE}" "$@"; else dc "$@"; fi; }
-[ "${LEGACY}" = 1 ] && log "发现改名前的旧容器（项目 claudebox），会在重建时迁移到新项目 ${PROJECT}（数据卷不变）"
-
-# 构建前先给当前容器用的镜像打上 :previous 标签，用于回滚。
-# Docker 的 containerd 镜像存储里，镜像一旦失去标签就查不到了，所以必须在构建（标签被移走）之前打。
-OLD_ID="$(docker inspect -f '{{.Image}}' "$(cur ps -q desktop 2>/dev/null)" 2>/dev/null || true)"
-HAVE_PREV=0
-if [ -n "${OLD_ID}" ]; then
-  if [ "$(docker image inspect -f '{{.Id}}' "${IMG}" 2>/dev/null)" = "${OLD_ID}" ]; then
-    docker tag "${IMG}" "${PREV}" && HAVE_PREV=1
-  else
-    docker tag "${OLD_ID}" "${PREV}" 2>/dev/null && HAVE_PREV=1
+echo "实例 ${INSTANCE}，项目 ${PROJECT}，端口 $port"
+[ -z "$busy" ] || printf '发现可能在用的进程：\n%s\n' "$busy"
+if [ "$mode" != rollback ]; then
+  [ -n "$desktop" ] && [ -n "$net" ] || fail "请先启动原实例；旧 ClaudeBox 请先用 start.command 迁移"
+  [ -z "$(get_env DATA_DIR)" ] && [ "$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/config"}}{{.Name}}{{end}}{{end}}' "$desktop")" = "$vol" ] || fail "仅支持与运行实例匹配的独立 /config 命名卷"
+  [ "$(docker ps -aq --no-trunc --filter "volume=$vol")" = "$desktop" ] || fail "/config 卷被其他容器引用"
+  [ -f "$sb" ] || fail "缺少代理配置"
+  printf '当前镜像：%s,%s\n' "$(container_image "$desktop")" "$(container_image "$net")"
+  if [ "$mode" = check ]; then
+    echo "只读盘点完成。正式升级前还将比对候选软件包、挂载和出口。"
+    exit 0
   fi
 fi
-if [ "${HAVE_PREV}" = 1 ]; then
-  log "已把当前容器用的镜像标记为 ${PREV}，新容器起不来时用它回滚"
-elif [ -n "${OLD_ID}" ]; then
-  log "注意：当前容器用的镜像已经没有标签（之前单独构建过），无法保留用于回滚；数据仍会先备份"
+if [ -n "$busy" ] && [ "$saved" = 0 ]; then
+  [ -t 0 ] || fail "可能有未保存任务，保存后才能传 --saved"
+  read -r -p "将关闭本实例所有窗口，已保存请输入 saved：" answer || exit 1
+  [ "${answer:-}" = saved ] || exit 1
+  saved=1
 fi
+mkdir -p "$root" && mkdir "$root/.lock" || fail "无法独占备份目录，请检查是否已有升级任务"
+phase=idle
+trap 'exit 130' INT TERM HUP
+trap 'finish $?' EXIT
 
-log "1/6 构建镜像（只用缓存里的层时几秒钟就好）"
-dc_build_with_outlet -q desktop || fail "镜像构建失败，容器没有动"
-
-NEW_ID="$(docker image inspect -f '{{.Id}}' "${IMG}")"
-log "当前容器镜像：${OLD_ID:-（没有运行中的桌面容器）}"
-log "新镜像：${NEW_ID}"
-[ "$(docker run --rm --entrypoint printenv "${IMG}" GTK_IM_MODULE)" = keysync ] || fail "新镜像里没有 GTK_IM_MODULE=keysync"
-
-if [ -z "${DATA_DIR}" ]; then
-  docker volume inspect "${VOL}" >/dev/null 2>&1 || fail "找不到数据卷 ${VOL}"
-  mkdir -p "${BAK_DIR}" || fail "无法创建备份目录 ${BAK_DIR}"
-  avail_kb="$(df -k "${BAK_DIR}" | awk 'NR==2{print $4}')"
-  [ "${avail_kb:-0}" -gt $((10 * 1024 * 1024)) ] || fail "${BAK_DIR} 所在磁盘剩余不足 10 GB"
+# 不覆盖新卷。回退后仍可从新卷取回切换期间的写入。
+install_env() {
+  local tmp
+  tmp="$(mktemp "${ENV_FILE%.env}.env.rebuild.XXXXXX")" && cat "$1" > "$tmp" && mv "$tmp" "$ENV_FILE"
+}
+restore() {
+  local old_d old_n
+  read -r old_d old_n < "$dir/old.ids" || return 1
+  [ "$(image_id "$snapshot")" = "$old_d" ] && [ "$(image_id "$gateway")" = "$old_n" ] || return 1
+  docker volume inspect "$(cat "$dir/old.volume")" >/dev/null || return 1
+  local holder
+  holder="$(docker ps -q --no-trunc --filter "volume=$(cat "$dir/old.volume")")" || return 1
+  [ -z "$holder" ] || [ "$holder" = "$(dc ps -q desktop)" ] || return 1
+  cp "$dir/before.env" "$dir/rollback.env" || return 1
+  ( ENV_FILE="$dir/rollback.env"; set_env DESKTOP_IMAGE "$snapshot" && set_env NET_IMAGE "$gateway" ) || return 1
+  docker compose -p "$PROJECT" --env-file "$dir/rollback.env" -f "$dir/restore.json" config --quiet || return 1
+  docker compose -p "$PROJECT" --env-file "$dir/rollback.env" -f "$dir/restore.json" up -d --no-build --pull never --force-recreate net desktop || return 1
+  ready "$old_d" "$old_n" "$(cat "$dir/old.volume")" || return 1
+  package_list | cmp -s - "$dir/packages.before" || return 1
+  user_files "$(dc ps -q desktop)" | cmp -s - "$dir/user.before" || return 1
+  install_env "$dir/rollback.env" || return 1
+  touch "$dir/complete" || return 1
+  echo "恢复点 $id 已启动，旧卷和镜像已核对。请核验业务后再使用。"
+}
+finish() {
+  trap - EXIT INT TERM HUP
+  case "$phase" in
+    stopped) docker start "$desktop" >/dev/null || echo "原桌面启动失败，请人工检查" >&2 ;;
+    switching) restore || echo "自动恢复未通过，请保留 $dir 并执行 --rollback $id" >&2 ;;
+  esac
+  rmdir "$root/.lock"
+  exit "$1"
+}
+ready() {
+  local d n i
+  d="$(dc ps -q desktop)" && n="$(dc ps -q net)" || return 1
+  [ "$(container_image "$d")" = "$1" ] && [ "$(container_image "$n")" = "$2" ] || return 1
+  [ "$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/config"}}{{.Name}}{{end}}{{end}}' "$d")" = "$3" ] || return 1
+  [ "$(docker inspect -f '{{.HostConfig.NetworkMode}}' "$d")" = "container:$n" ] || return 1
+  for ((i=0;i<90;i++)); do
+    if curl -fsS --max-time 2 -o /dev/null "http://127.0.0.1:$port" 2>/dev/null &&
+       docker exec "$d" sh -ec 'test "$GTK_IM_MODULE" = keysync && test -d /config/.config' &&
+       docker exec "$n" ip link show tun0 >/dev/null; then return 0; fi
+    sleep 2
+  done
+  return 1
+}
+if [ "$mode" = rollback ]; then
+  [[ "$release" =~ ^[0-9]{8}-[0-9]{6}-[0-9]+$ ]] || fail "恢复点编号无效"
+  id="$release"
 else
-  log "数据目录是本机路径 ${DATA_DIR}（不在 Docker 里），重建不会碰它，跳过打包备份"
+  id="$(date +%Y%m%d-%H%M%S)-$$"
 fi
-
-if [ "${CHECK}" = 1 ]; then
-  log "检查通过（--check 模式，没有停止或重建任何东西）"
+dir="$root/$id"
+snapshot="$PROJECT-recovery:$id"
+gateway="$PROJECT-net:$id"
+next="desktop-${INSTANCE}-home-$id"
+if [ "$mode" = rollback ]; then
+  [ -f "$dir/prepared" ] || fail "恢复点尚未就绪"
+  if [ -f "$dir/complete" ]; then
+    [ "$vol" = "$next" ] && cmp -s "$ENV_FILE" "$dir/next.env" || fail "升级后配置已变化，请先核实"
+  elif [ "$vol" != "$next" ] && [ "$vol" != "$(cat "$dir/old.volume")" ]; then
+    fail "恢复点与当前卷不匹配"
+  fi
+  restore || fail "回滚未通过，请检查 $dir"
   exit 0
 fi
-
-log "2/6 停止桌面容器（网关容器不动）"
-cur stop desktop || fail "停止桌面容器失败"
-
-if [ -z "${DATA_DIR}" ]; then
-  BAK="${BAK_DIR}/${VOL}-$(date +%Y%m%d-%H%M%S).tar.gz"
-  log "3/6 备份数据卷 ${VOL} → ${BAK}（出现 \"socket ignored\" 是正常的：运行时套接字不需要备份）"
-  if ! docker run --rm --entrypoint tar -v "${VOL}":/src:ro -v "${BAK_DIR}":/bak "${IMG}" \
-        czf "/bak/$(basename "${BAK}")" -C /src . \
-     || ! tar tzf "${BAK}" >/dev/null 2>&1; then
-    log "备份失败，按原样启动回去，不重建"
-    cur start desktop
-    fail "备份失败（${BAK}），容器已按原样启动"
-  fi
-  log "备份完成：$(du -h "${BAK}" | cut -f1)"
+mkdir "$dir" || exit 1
+echo "私有报告和恢复点：$dir"
+cp "$ENV_FILE" "$dir/before.env" || exit 1
+docker inspect "$desktop" > "$dir/desktop.json" && docker inspect "$net" > "$dir/net.json" || exit 1
+dc config --format json | perl mac/rebuild-snapshot.pl "$dir" "$PROJECT" "$snapshot" "$gateway" "$sb" > "$dir/restore.json" || fail "无法记录原运行配置"
+docker compose -p "$PROJECT" --env-file "$ENV_FILE" -f "$dir/restore.json" config --quiet || exit 1
+if [ "$mode" = build ]; then
+  build_tag="$PROJECT-build:$id"
+  ( DESKTOP_IMAGE="$build_tag" dc_build_with_outlet -q desktop ) || fail "构建失败，原容器未动"
+  candidate="$(image_id "$build_tag")" || exit 1
+  target_net="$(image_id ghcr.io/sagernet/sing-box:latest)" || exit 1
 else
-  log "3/6 跳过打包备份（数据在本机目录 ${DATA_DIR}）"
+  [[ "$release" =~ ^sha256:[0-9a-f]{64},sha256:[0-9a-f]{64}$ ]] || fail "需要两个完整镜像 ID，以逗号分隔"
+  candidate="${release%,*}"; target_net="${release#*,}"
 fi
-
-log "4/6 用新镜像重建桌面容器"
-apply_dmi_override
-legacy_down
-dc up -d --no-build || log "docker compose up 报错，继续检查"
-
-log "5/6 自检"
-ok=0
-for _ in $(seq 1 90); do
-  if curl -s -o /dev/null "http://127.0.0.1:${PORT}" && \
-     [ "$(dc exec -T desktop printenv GTK_IM_MODULE 2>/dev/null)" = keysync ]; then ok=1; break; fi
-  sleep 2
-done
-if [ "$ok" = 1 ] && dc exec -T desktop test -d /config/.config; then
-  log "6/6 完成：桌面已用新镜像启动，GTK_IM_MODULE=keysync，数据目录 /config 在"
-  log "在浏览器里重新打开 http://127.0.0.1:${PORT} 即可"
-  show_notice
-  pause; exit 0
-fi
-
-log "6/6 新容器没有通过自检，换回重建前的镜像"
-if [ "${HAVE_PREV}" = 1 ]; then
-  docker tag "${PREV}" "${IMG}" && dc up -d --no-build
-  log "已回滚到 ${PREV}。数据卷没有被改动。请根据上面的报错排查，或附上这段输出到项目 Issue 反馈"
-else
-  log "没有可回滚的旧镜像。数据卷没有被改动，备份在 ${BAK_DIR}。请根据上面的报错排查，或附上这段输出到项目 Issue 反馈"
-fi
-pause; exit 1
+echo "候选版本 --use $candidate,$target_net"
+[ "$(image_id "$candidate")" = "$candidate" ] && [ "$(image_id "$target_net")" = "$target_net" ] || fail "本地镜像不存在"
+check_packages "$desktop" "$candidate" "$dir" || fail "软件包校验失败，原容器未动"
+docker diff "$desktop" > "$dir/files.before" || exit 1
+[ "$(docker run --rm --pull never --network none --entrypoint printenv "$candidate" GTK_IM_MODULE)" = keysync ] || fail "输入法缺失"
+[ "$(df -k "$root" | awk 'NR==2 {print $4}')" -gt 10485760 ] || fail "备份盘剩余不足 10 GB"
+[ "$(dc ps -q desktop)" = "$desktop" ] && [ "$(dc ps -q net)" = "$net" ] && cmp -s "$ENV_FILE" "$dir/before.env" || fail "实例或配置已变化"
+# 在副本上运行原有地区检查，阻断时不操作正在使用的实例。
+cp "$ENV_FILE" "$dir/next.env" || exit 1
+( ENV_FILE="$dir/next.env"; block_and_stop_if_running() { fail "$1"; }; check_and_lock_region_ip; printf '%s\n' "$PROBED_IP" > "$dir/exit" ) || fail "出口检查未通过"
+[ -s "$dir/exit" ] && grep -q . "$dir/exit" || fail "未确认出口"
+new_d="$PROJECT-desktop:$id"; new_n="$PROJECT-gateway:$id"
+docker tag "$candidate" "$new_d" && docker tag "$target_net" "$new_n" || exit 1
+( ENV_FILE="$dir/next.env"; set_env DATA_VOLUME "$next" && set_env DESKTOP_IMAGE "$new_d" && set_env NET_IMAGE "$new_n" ) || exit 1
+old_net="$(container_image "$net")" && docker tag "$old_net" "$gateway" || exit 1
+echo "$vol" > "$dir/old.volume" || exit 1
+docker volume inspect "$next" >/dev/null 2>&1 && fail "目标卷已存在"
+docker volume create "$next" >/dev/null || exit 1
+base="$(docker inspect -f '{{index .Config.Labels "goldcage.original-image"}}' "$desktop")" || exit 1
+[ -n "$base" ] || base="$(container_image "$desktop")" || exit 1
+user_files "$desktop" > "$dir/user.before" || exit 1
+[ "$(dc ps -q desktop)" = "$desktop" ] && [ "$(dc ps -q net)" = "$net" ] || fail "实例已经变化"
+now="$(active_tasks)" || exit 1
+[ "$saved" = 1 ] || [ -z "$now" ] || fail "发现新任务，请保存后重试"
+phase=stopped
+docker stop "$desktop" >/dev/null || exit 1
+old_d="$(docker commit --change "LABEL goldcage.original-image=$base" "$desktop" "$snapshot")" || fail "容器快照失败"
+printf '%s %s\n' "$old_d" "$old_net" > "$dir/old.ids" || exit 1
+docker run --rm --network none --pull never --user 0 --entrypoint tar -v "$vol:/src:ro" "$old_d" czpf - -C /src . > "$dir/config.tar.gz" &&
+tar tzf "$dir/config.tar.gz" >/dev/null &&
+docker run --rm -i --network none --pull never --user 0 --entrypoint tar -v "$next:/dst" "$old_d" xzpf - -C /dst < "$dir/config.tar.gz" || fail "卷备份或还原失败"
+cmp -s "$ENV_FILE" "$dir/before.env" && cmp -s "$dir/net-config.json" "$sb" || fail "备份期间配置已变更"
+touch "$dir/prepared" || exit 1
+phase=switching
+install_env "$dir/next.env" || exit 1
+dc up -d --no-build --pull never --force-recreate net desktop || exit 1
+ready "$candidate" "$target_net" "$next" || fail "新桌面未通过检查"
+dc exec -T net nft list table inet goldcage_killswitch >/dev/null || fail "网关规则未加载"
+probe_proxy_geoip && [ "$PROBED_IP" = "$(cat "$dir/exit")" ] || fail "出口变化"
+package_list > "$dir/packages.after" &&
+  cmp -s "$dir/packages.after" "$dir/packages.candidate" || fail "安装状态与候选镜像不符"
+user_files "$(dc ps -q desktop)" > "$dir/user.after" || exit 1
+awk 'FILENAME==ARGV[1] {seen[$0]=1; next} !($0 in seen) {print; bad=1} END {exit bad}' \
+  "$dir/user.after" "$dir/user.before" > "$dir/user.missing" || fail "用户工具或自启动项缺失"
+touch "$dir/complete" || exit 1
+phase=idle
+echo "基础验收通过。请核验应用和任务。回滚：bash mac/rebuild.command --rollback $id $INSTANCE"
+show_notice

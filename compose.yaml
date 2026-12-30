@@ -17,7 +17,7 @@ services:
   # 即使远端节点断连或 sing-box 自身异常重启，内核防火墙也会死死阻断 eth0 公网裸连，绝不退回真机直连；
   # desktop 容器本身仍无 NET_ADMIN / SYS_ADMIN / SYS_TIME 权限，root 也无法卸载断流规则。
   net:
-    image: ghcr.io/sagernet/sing-box:latest
+    image: ${NET_IMAGE:-ghcr.io/sagernet/sing-box:latest}
     # 每套各不相同、看起来像真实电脑的主机名；由启动脚本首次运行时随机生成写进 env 文件
     hostname: ${BOX_HOSTNAME:?请在 env 文件里设置 BOX_HOSTNAME（mac/start.command 会自动生成）}
     extra_hosts:

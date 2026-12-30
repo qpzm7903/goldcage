@@ -70,6 +70,10 @@ RUN set -eux; \
     retry apt-get update; \
     # 不装推荐包：Cowork 需要的 QEMU/KVM 在容器里用不了
     retry env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends claude-desktop; \
+    # Chrome 可用时，底座预装的 Chromium 也要跟进系统更新。
+    if dpkg-query -W -f='${db:Status-Status}' chromium 2>/dev/null | grep -qx installed; then \
+        retry env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends --only-upgrade chromium; \
+    fi; \
     retry env DEBIAN_FRONTEND=noninteractive apt-get install -y google-chrome-stable \
         || retry env DEBIAN_FRONTEND=noninteractive apt-get install -y chromium; \
     \
