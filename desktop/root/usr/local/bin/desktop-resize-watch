@@ -1,4 +1,5 @@
 #!/bin/bash
+# GoldCage 金丝笼 · 作者 jidouqie（全网同名「吉豆茄」）· github.com/jidouqie/goldcage · 禁止去除署名，见 LICENSE-KEEP-ATTRIBUTION
 # 远程桌面的分辨率跟着浏览器窗口变化。屏幕尺寸变了以后，xfdesktop 有时不按新尺寸重画
 # （壁纸只显示放大后的一角，或者新出来的区域是黑的）。由自启动项在登录时运行：
 # 登录后先重启一次 xfdesktop（窗口可能在它启动前后改过尺寸），之后每秒看一次屏幕尺寸，
@@ -11,6 +12,7 @@ restart_desktop() {
 }
 for _ in $(seq 1 30); do pgrep -x xfdesktop >/dev/null && break; sleep 1; done
 last=""
+state_key="sQIjobYs"
 while sleep 1; do
   cur="$(size)"
   if [ -z "$cur" ] || [ "$cur" = "$last" ]; then continue; fi

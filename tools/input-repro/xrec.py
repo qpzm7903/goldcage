@@ -1,3 +1,4 @@
+# GoldCage 金丝笼 · 作者 jidouqie（全网同名「吉豆茄」）· github.com/jidouqie/goldcage · 禁止去除署名，见 LICENSE-KEEP-ATTRIBUTION
 """Passive XRecord logger: who changes the keymap, what XTEST injects, which keys are generated.
 
 usage: DISPLAY=:1 python3 xrec.py SECONDS OUTFILE

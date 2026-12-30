@@ -1,3 +1,4 @@
+# GoldCage 金丝笼 · 作者 jidouqie（全网同名「吉豆茄」）· github.com/jidouqie/goldcage · 禁止去除署名，见 LICENSE-KEEP-ATTRIBUTION
 """Drive the isolated Selkies (:3099) the way its web client does, and read back what Chrome received.
 
 usage: drive.py MODE [gap_ms]

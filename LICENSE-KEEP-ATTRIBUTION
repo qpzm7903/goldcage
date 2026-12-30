@@ -1,0 +1,78 @@
+# GoldCage 附加许可条款：禁止去除作者署名
+# GoldCage Supplemental License Terms: Attribution Must Be Preserved
+
+Copyright © 2026 jidouqie (https://github.com/jidouqie). All Rights Reserved.
+
+本附加协议（`LicenseRef-GoldCage-Keep-Attribution-1.0`）与 [LICENSE](LICENSE)（PolyForm Noncommercial License 1.0.0）及 [LICENSE-NO-AI-TRAINING](LICENSE-NO-AI-TRAINING) **共同适用且具有同等约束力**。你对本项目的使用、复制、修改或分发，均以同时遵守上述全部条款为前提；若存在冲突，以限制更严格者为准。
+
+This Supplemental Agreement (`LicenseRef-GoldCage-Keep-Attribution-1.0`) applies **conjunctively** with [LICENSE](LICENSE) (PolyForm Noncommercial License 1.0.0) and [LICENSE-NO-AI-TRAINING](LICENSE-NO-AI-TRAINING). Any license granted to you is expressly conditioned upon your full compliance with all of these terms. In the event of any conflict, the more restrictive provision governs.
+
+---
+
+## 一、中文条款（Chinese Terms）
+
+### 1. 什么是“作者署名”
+本协议所称“作者署名”，指本项目中标明作者 **jidouqie**（全网同名「**吉豆茄**」）及项目来源的全部内容，包括但不限于：
+1. `LICENSE` 中的 `Required Notice` 声明行，以及各文件中的版权声明；
+2. 桌面壁纸上的署名、桌面说明文件、终端提示、网页客户端顶部署名条、脚本输出中的署名；
+3. 启动器界面底部的署名栏；
+4. README、项目主页和文档中的作者信息与源码地址；
+5. 镜像元数据中的作者与来源标签（`org.opencontainers.image.authors`、`org.opencontainers.image.source` 等）；
+6. 控制署名是否显示的程序逻辑。
+
+### 2. 禁止行为
+未经版权所有人（**jidouqie**）事先书面明确授权，**任何个人或组织，无论自用还是分发、是否出于商业目的，均不得**：
+1. 删除、隐藏、遮挡、替换、涂改作者署名，或通过缩小、变淡、移位等方式使其难以看到或辨认；
+2. 修改、绕过或破解控制署名显示的程序逻辑（包括伪造、替换或传播作者自用的 `LICENSE_KEY` 及其校验值）；
+3. 把本项目或其修改版署为自己或他人的原创作品，或以其他方式误导他人对作者和来源的认识；
+4. 提供、传播专门用于实施上述行为的补丁、脚本、教程或已去除署名的版本。
+
+### 3. 修改版与二次分发
+在许可允许的范围内修改或分发本项目时，你必须：
+1. 原样保留全部作者署名，并在修改版对应的界面和位置继续正常显示；
+2. 附上 `LICENSE`、`LICENSE-NO-AI-TRAINING` 和本文件（`LICENSE-KEEP-ATTRIBUTION`）的完整内容；
+3. 如果增加自己的署名，须另行标注，写明是“基于 jidouqie 的 GoldCage 修改”，且不得比原作者署名更醒目，也不得暗示作者为你的修改版背书。
+
+### 4. 不属于违反本协议的情形
+1. 使用软件自带的功能，例如点击关闭网页客户端顶部的署名条，或等它自动消失；
+2. 用户在自己使用的桌面里，通过系统设置更换个人壁纸（分发的镜像或修改版仍须保留默认的署名壁纸）；
+3. 因功能修改需要调整署名所在的代码或版面，但署名内容完整、醒目程度不降低；
+4. 版权所有人本人的使用，以及取得其书面授权的使用。
+
+### 5. 违反后果
+违反本协议即超出许可范围，你在 `LICENSE` 下获得的授权依照其 “Violations” 条款处理：首次违反的，应在收到书面通知后 32 天内恢复全部署名并停止违规行为，否则全部授权立即终止。版权所有人保留依法要求停止侵权、下架侵权内容和赔偿损失的权利。
+
+---
+
+## 二、English Terms
+
+### 1. Definition of "Attribution"
+"Attribution" means everything in this project that identifies the author **jidouqie** (also known as **吉豆茄**) or the origin of the project, including without limitation:
+1. the `Required Notice:` line in `LICENSE` and copyright notices in any file;
+2. the credits shown on the desktop wallpaper, in the desktop notice file, in the terminal banner, in the web client banner, and in script output;
+3. the credit footer in the launcher interface;
+4. author information and source links in the README, project website, and documentation;
+5. author and source labels in image metadata (such as `org.opencontainers.image.authors` and `org.opencontainers.image.source`); and
+6. the program logic that controls whether the credits are displayed.
+
+### 2. Prohibited Conduct
+Without the prior express written authorization of the copyright holder (**jidouqie**), **no individual or organization may, whether for private use or distribution and whether or not for commercial purposes**:
+1. remove, hide, cover, replace, or alter the Attribution, or make it hard to see or read by shrinking, fading, moving, or similar means;
+2. modify, bypass, or defeat the logic that controls display of the Attribution, including by forging, replacing, or circulating the author's own `LICENSE_KEY` or its verification value;
+3. present this project or a modified version as the original work of oneself or a third party, or otherwise mislead others about its author or origin; or
+4. provide or circulate patches, scripts, tutorials, or attribution-free builds made for any of the above.
+
+### 3. Modified Versions and Redistribution
+When modifying or distributing this project as permitted, you must:
+1. keep all Attribution intact and continue to display it normally in the corresponding interfaces and locations;
+2. include complete copies of `LICENSE`, `LICENSE-NO-AI-TRAINING`, and this file (`LICENSE-KEEP-ATTRIBUTION`); and
+3. if you add your own credit, state it separately as "based on GoldCage by jidouqie", no more prominently than the original Attribution, and without implying the author's endorsement.
+
+### 4. Conduct That Is Not a Violation
+1. using built-in features, such as dismissing the web client banner or letting it disappear by itself;
+2. changing the personal wallpaper through system settings on a desktop you use yourself (distributed images and modified versions must still ship the credited default wallpaper);
+3. adjusting code or layout around the Attribution for functional changes, provided its content stays complete and no less prominent; and
+4. use by the copyright holder, or use under the copyright holder's written authorization.
+
+### 5. Consequences of Violation
+Any violation of this Supplemental Agreement is outside the scope of your license and is handled under the "Violations" section of `LICENSE`: for a first violation, you must restore all Attribution and stop the violation within 32 days of receiving written notice; otherwise all your licenses end immediately. The copyright holder reserves all rights to seek cessation, takedown, and damages under applicable law.

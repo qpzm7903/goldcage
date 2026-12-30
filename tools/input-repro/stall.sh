@@ -1,4 +1,5 @@
 #!/bin/bash
+# GoldCage 金丝笼 · 作者 jidouqie（全网同名「吉豆茄」）· github.com/jidouqie/goldcage · 禁止去除署名，见 LICENSE-KEEP-ATTRIBUTION
 # 模拟"应用主线程卡顿"：反复冻结测试 Chrome 的主进程。
 #   stall.sh STOP_SECONDS RUN_SECONDS    例如 stall.sh 0.04 0.06 = 每 100ms 冻结 40ms
 # Ctrl+C 或 kill 结束；结束时会把进程恢复运行。
