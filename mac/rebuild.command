@@ -215,5 +215,12 @@ awk 'FILENAME==ARGV[1] {seen[$0]=1; next} !($0 in seen) {print; bad=1} END {exit
   "$dir/user.after" "$dir/user.before" > "$dir/user.missing" || fail "用户工具或自启动项缺失"
 touch "$dir/complete" || exit 1
 phase=idle
-echo "基础验收通过。请核验应用和任务。回滚：bash mac/rebuild.command --rollback $id $INSTANCE"
+# 密钥环可能需要桌面交互解锁，不能因此回滚健康的用户卷。
+echo "基础验收通过。回滚：bash mac/rebuild.command --rollback $id $INSTANCE"
+if ! dc exec -T -u abc desktop test -x /usr/local/bin/claude-desktop; then
+  echo "旧镜像不支持桌面密钥环检查，请手动核验。"
+elif ! dc exec -T -u abc desktop /usr/local/bin/claude-desktop --check-keyring; then
+  echo "⚠ 桌面密钥环待核验，请在桌面检查后运行 box-check。"
+fi
+echo "请从桌面图标打开 Claude，单独核验账号登录与实际任务。"
 show_notice
